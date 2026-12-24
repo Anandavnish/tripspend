@@ -17,11 +17,12 @@ const SyncService = (() => {
   let isSyncing = false;
 
   async function getConfig() {
-    const saved = await DB.getMeta('supabaseConfig', undefined);
+    // Use a string sentinel because JS replaces `undefined` with `fallback = null` in DB.getMeta()
+    const saved = await DB.getMeta('supabaseConfig', '__UNSET__');
     // Explicitly disconnected by user
     if (saved === null) return null;
     // User provided custom config
-    if (saved && saved.url && saved.anonKey) {
+    if (saved && typeof saved === 'object' && saved.url && saved.anonKey) {
       return {
         url: saved.url.trim().replace(/\/+$/, ''),
         anonKey: saved.anonKey.trim()
