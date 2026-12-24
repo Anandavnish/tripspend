@@ -1,0 +1,536 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, maximum-scale=1.0, user-scalable=no">
+  <meta name="theme-color" content="#0f766e" id="metaThemeColor">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="TripSpend">
+  <title>TripSpend — Trip Expense Tracker</title>
+  <link rel="manifest" href="./manifest.json">
+  <link rel="icon" type="image/svg+xml" href="./icons/icon.svg">
+  <link rel="apple-touch-icon" href="./icons/icon-192.png">
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <div class="app-shell">
+
+    <!-- Top Header -->
+    <header class="app-header">
+      <button type="button" class="trip-switcher" id="tripSwitcherBtn" aria-label="Switch trip">
+        <span class="trip-switcher-name" id="headerTripName">Loading...</span>
+        <span class="trip-switcher-chevron" id="headerTripChevron"></span>
+      </button>
+      <div class="header-actions">
+        <button type="button" class="install-header-btn hidden" id="installHeaderBtn" aria-label="Install app">
+          <span class="install-btn-icon" id="installHeaderIcon"></span>
+          <span>Install</span>
+        </button>
+        <button type="button" class="sync-pill hidden" id="headerSyncPill" aria-label="Sync status">
+          <span class="sync-dot" id="headerSyncDot"></span>
+          <span id="headerSyncLabel">Synced</span>
+        </button>
+        <button type="button" class="icon-btn" id="themeToggleBtn" aria-label="Toggle dark mode"></button>
+      </div>
+    </header>
+
+    <!-- Main Scrollable Views -->
+    <main class="app-main">
+
+      <!-- VIEW 1: QUICK ADD (Home Screen) -->
+      <section id="viewAdd" class="view active" aria-label="Add expense">
+
+        <!-- Compact summary bar + optional budget progress -->
+        <button type="button" class="summary-strip" id="summaryStripBtn">
+          <div class="summary-top-row">
+            <div class="summary-item">
+              <span class="summary-label">Trip total</span>
+              <span class="summary-value" id="summaryTripTotal">₹0</span>
+            </div>
+            <div class="summary-divider"></div>
+            <div class="summary-item">
+              <span class="summary-label">Today</span>
+              <span class="summary-value" id="summaryTodayTotal">₹0</span>
+            </div>
+            <div class="summary-arrow" id="summaryArrowIcon"></div>
+          </div>
+          <div class="mini-budget hidden" id="homeBudgetWrap">
+            <div class="budget-track">
+              <div class="budget-fill" id="homeBudgetFill"></div>
+            </div>
+            <div class="budget-meta-line" id="homeBudgetText"></div>
+          </div>
+        </button>
+
+        <!-- Active stop / city selector (auto-hides if trip has no stops) -->
+        <div class="stop-row" id="stopSelectorRow" aria-label="Current stop or city"></div>
+
+        <!-- Amount Input Card -->
+        <div class="amount-card">
+          <label for="amountInput" class="sr-only">Amount in INR</label>
+          <span class="currency-symbol" aria-hidden="true">₹</span>
+          <input
+            id="amountInput"
+            class="amount-input"
+            type="text"
+            inputmode="decimal"
+            enterkeyhint="done"
+            placeholder="0"
+            autocomplete="off"
+          >
+          <button type="button" class="amount-clear-btn hidden" id="amountClearBtn" aria-label="Clear amount">×</button>
+        </div>
+
+        <!-- Category Buttons -->
+        <div class="section-block">
+          <div class="category-grid" id="quickCategoryGrid" role="radiogroup" aria-label="Expense category"></div>
+        </div>
+
+        <!-- Payment Mode -->
+        <div class="payment-row" id="quickPaymentRow" role="radiogroup" aria-label="Payment mode"></div>
+
+        <!-- Optional Note + Bill Photo -->
+        <div class="note-photo-row">
+          <input
+            id="noteInput"
+            class="note-input"
+            type="text"
+            placeholder="Note (optional)"
+            maxlength="80"
+            enterkeyhint="done"
+          >
+          <input
+            id="photoInput"
+            class="sr-only"
+            type="file"
+            accept="image/*"
+          >
+          <button type="button" class="photo-btn" id="photoAttachBtn" aria-label="Attach bill photo">
+            <span class="photo-btn-icon" id="photoBtnIcon"></span>
+            <span class="photo-btn-label" id="photoBtnLabel">Bill</span>
+          </button>
+        </div>
+
+        <!-- Attached Photo Preview Chip -->
+        <div class="photo-preview-bar hidden" id="photoPreviewBar">
+          <img id="photoPreviewImg" class="photo-preview-thumb" alt="Attached bill receipt">
+          <span class="photo-preview-meta" id="photoPreviewMeta">Bill attached</span>
+          <button type="button" class="photo-remove-btn" id="photoRemoveBtn">Remove</button>
+        </div>
+
+        <!-- Save Button (in thumb zone) -->
+        <div class="save-bar">
+          <button type="button" class="save-btn" id="saveExpenseBtn">Save Expense</button>
+          <div class="auto-meta-hint" id="autoMetaHint">Auto-saves with current date &amp; time</div>
+        </div>
+
+        <!-- Home Category Donut Chart (quick glance right on home page) -->
+        <div class="card home-donut-card">
+          <div class="card-header compact-header">
+            <h2 class="card-title">Spending by category</h2>
+            <button type="button" class="link-btn" id="homeOpenStatsBtn">Full stats →</button>
+          </div>
+          <div id="homeCategoryDonut"></div>
+        </div>
+      </section>
+
+      <!-- VIEW 2: STATS / DASHBOARD -->
+      <section id="viewStats" class="view" aria-label="Trip dashboard and charts">
+
+        <!-- Budget Card -->
+        <div class="card" id="statsBudgetCard">
+          <div class="card-header compact-header">
+            <h2 class="card-title">Trip budget</h2>
+            <button type="button" class="link-btn" id="statsSetBudgetBtn">Set budget</button>
+          </div>
+          <div id="statsBudgetBody"></div>
+        </div>
+
+        <!-- Quick KPI Tiles -->
+        <div class="kpi-grid">
+          <div class="kpi-tile">
+            <span class="kpi-label">Total spent</span>
+            <span class="kpi-value" id="kpiTotal">₹0</span>
+          </div>
+          <div class="kpi-tile">
+            <span class="kpi-label">Avg / day</span>
+            <span class="kpi-value" id="kpiAvgDay">₹0</span>
+          </div>
+          <div class="kpi-tile">
+            <span class="kpi-label">Biggest expense</span>
+            <span class="kpi-value" id="kpiBiggest">₹0</span>
+            <span class="kpi-sub" id="kpiBiggestSub">—</span>
+          </div>
+          <div class="kpi-tile">
+            <span class="kpi-label">Entries</span>
+            <span class="kpi-value" id="kpiCount">0</span>
+            <span class="kpi-sub" id="kpiDaysSub">0 days</span>
+          </div>
+        </div>
+
+        <!-- Category Donut Card -->
+        <div class="card">
+          <div class="card-header compact-header">
+            <h2 class="card-title">By category</h2>
+          </div>
+          <div id="statsCategoryDonut"></div>
+          <div id="statsCategoryBars" class="h-bar-list"></div>
+        </div>
+
+        <!-- Daily Bar Chart -->
+        <div class="card">
+          <div class="card-header compact-header">
+            <h2 class="card-title">Spend per day</h2>
+          </div>
+          <div id="statsDailyBars"></div>
+        </div>
+
+        <!-- Stop / City Breakdown (auto-hides if trip has no stops) -->
+        <div class="card" id="statsStopsCard">
+          <div class="card-header compact-header">
+            <h2 class="card-title">By stop / city</h2>
+          </div>
+          <div id="statsStopsBars" class="h-bar-list"></div>
+        </div>
+
+        <!-- Payment Mode Breakdown -->
+        <div class="card">
+          <div class="card-header compact-header">
+            <h2 class="card-title">By payment mode</h2>
+          </div>
+          <div id="statsPaymentBars" class="h-bar-list"></div>
+        </div>
+      </section>
+
+      <!-- VIEW 2: EXPENSE LIST -->
+      <section id="viewList" class="view" aria-label="Expense list">
+        <div class="list-toolbar">
+          <div class="search-box">
+            <span class="search-icon" id="searchIcon"></span>
+            <input type="search" id="listSearchInput" placeholder="Search notes or categories..." autocomplete="off">
+          </div>
+          <div class="filter-chip-row" id="listFilterRow"></div>
+        </div>
+
+        <div class="list-summary-line" id="listSummaryLine"></div>
+        <div id="expenseListContainer" class="expense-list"></div>
+      </section>
+
+      <!-- VIEW 3: MANAGE (Trips, Stops, Categories, Theme) -->
+      <section id="viewManage" class="view" aria-label="Manage trips and settings">
+
+        <!-- Trips Card -->
+        <div class="card">
+          <div class="card-header">
+            <h2 class="card-title">Trips</h2>
+            <button type="button" class="btn-small-primary" id="newTripBtn">+ New trip</button>
+          </div>
+          <div id="tripListContainer" class="manage-trip-list"></div>
+        </div>
+
+        <!-- Current Trip Stops Card -->
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">Stops / Cities</h2>
+              <p class="card-subtitle">Optional one-tap tags for the current trip.</p>
+            </div>
+          </div>
+          <div id="manageStopsList" class="chip-edit-list"></div>
+          <form class="inline-add-form" id="addStopForm">
+            <input type="text" id="newStopInput" placeholder="Add stop (e.g. Mathura)" maxlength="30" required>
+            <button type="submit" class="btn-small-secondary">Add</button>
+          </form>
+        </div>
+
+        <!-- Categories Card -->
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">Categories</h2>
+              <p class="card-subtitle">Add, rename, or remove categories for this trip.</p>
+            </div>
+            <button type="button" class="btn-small-primary" id="newCategoryBtn">+ Add</button>
+          </div>
+          <div id="manageCategoriesList" class="manage-cat-list"></div>
+        </div>
+
+        <!-- Install PWA Card -->
+        <div class="card" id="installAppCard">
+          <div class="card-header compact-header">
+            <div>
+              <h2 class="card-title">Install app</h2>
+              <p class="card-subtitle" id="installStatusText">Add TripSpend to your phone home screen for instant offline access.</p>
+            </div>
+            <button type="button" class="btn-small-primary" id="installAppManageBtn">Install</button>
+          </div>
+        </div>
+
+        <!-- Export Data Card -->
+        <div class="card">
+          <div class="card-header compact-header">
+            <div>
+              <h2 class="card-title">Export data</h2>
+              <p class="card-subtitle">Download all expenses for the current trip.</p>
+            </div>
+          </div>
+          <div class="export-btn-row">
+            <button type="button" class="btn-export" id="exportCsvBtn">
+              <span class="btn-icon" id="exportCsvIcon"></span>
+              <span>CSV</span>
+            </button>
+            <button type="button" class="btn-export primary" id="exportExcelBtn">
+              <span class="btn-icon" id="exportExcelIcon"></span>
+              <span>Excel (.xls)</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Cloud Sync Card (Supabase + Trip Code) -->
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">Cloud sync (Supabase)</h2>
+              <p class="card-subtitle" id="syncStatusText">Local-only right now. Add Supabase to sync across phones.</p>
+            </div>
+            <button type="button" class="btn-small-secondary" id="syncNowBtn">Sync now</button>
+          </div>
+
+          <div class="trip-code-box">
+            <div>
+              <span class="summary-label">This trip's code</span>
+              <div class="trip-code-value" id="manageTripCode">------</div>
+            </div>
+            <button type="button" class="btn-small-secondary" id="copyTripCodeBtn">Copy</button>
+          </div>
+
+          <form class="inline-add-form" id="joinTripCodeForm" style="margin-top:8px;">
+            <input type="text" id="joinTripCodeInput" placeholder="Join by trip code (e.g. AB12CD)" maxlength="12" style="text-transform:uppercase;">
+            <button type="submit" class="btn-small-secondary">Join</button>
+          </form>
+
+          <details class="sync-details" id="supabaseConfigDetails">
+            <summary>Supabase connection settings</summary>
+            <form id="supabaseConfigForm" class="sync-config-form">
+              <div class="field-group">
+                <label for="supabaseUrlInput">Project URL</label>
+                <input id="supabaseUrlInput" type="url" placeholder="https://xxxx.supabase.co" class="text-input">
+              </div>
+              <div class="field-group">
+                <label for="supabaseKeyInput">Anon / Publishable Key</label>
+                <input id="supabaseKeyInput" type="password" placeholder="Paste your anon or publishable key" class="text-input">
+              </div>
+              <div class="sync-config-actions">
+                <button type="submit" class="btn-small-primary">Save &amp; sync</button>
+                <button type="button" class="btn-small-secondary" id="clearSupabaseBtn">Disconnect</button>
+              </div>
+            </form>
+          </details>
+        </div>
+
+        <!-- Appearance Card -->
+        <div class="card">
+          <div class="card-header">
+            <div>
+              <h2 class="card-title">Appearance</h2>
+              <p class="card-subtitle">High-contrast Light mode is best in sunlight.</p>
+            </div>
+            <button type="button" class="btn-small-secondary" id="manageThemeBtn">Switch theme</button>
+          </div>
+        </div>
+
+        <!-- Footnote -->
+        <p class="manage-footnote">
+          Offline-first: expenses and compressed bill photos always save locally first in IndexedDB, then sync safely when online.
+        </p>
+      </section>
+
+    </main>
+
+    <!-- Bottom Navigation Bar -->
+    <nav class="bottom-nav" aria-label="Main navigation">
+      <button type="button" class="nav-btn active" data-view="viewAdd">
+        <span class="nav-icon" id="navAddIcon"></span>
+        <span class="nav-label">Add</span>
+      </button>
+      <button type="button" class="nav-btn" data-view="viewStats">
+        <span class="nav-icon" id="navStatsIcon"></span>
+        <span class="nav-label">Stats</span>
+      </button>
+      <button type="button" class="nav-btn" data-view="viewList">
+        <span class="nav-icon" id="navListIcon"></span>
+        <span class="nav-label">Expenses</span>
+      </button>
+      <button type="button" class="nav-btn" data-view="viewManage">
+        <span class="nav-icon" id="navManageIcon"></span>
+        <span class="nav-label">Manage</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- MODAL SHEET: Edit Expense -->
+  <div class="modal-backdrop hidden" id="editExpenseModal" role="dialog" aria-modal="true" aria-labelledby="editExpenseTitle">
+    <div class="modal-sheet">
+      <div class="modal-header">
+        <h2 class="modal-title" id="editExpenseTitle">Edit expense</h2>
+        <button type="button" class="icon-btn" data-close-modal="editExpenseModal" aria-label="Close">×</button>
+      </div>
+      <form id="editExpenseForm" class="modal-body">
+        <input type="hidden" id="editExpenseId">
+
+        <div class="field-group">
+          <label for="editAmountInput">Amount (₹)</label>
+          <input id="editAmountInput" type="text" inputmode="decimal" required class="text-input amount-edit-input">
+        </div>
+
+        <div class="field-group">
+          <label>Category</label>
+          <div id="editCategoryGrid" class="mini-category-grid"></div>
+        </div>
+
+        <div class="field-group">
+          <label>Payment mode</label>
+          <div id="editPaymentRow" class="payment-row compact"></div>
+        </div>
+
+        <div class="field-group" id="editStopGroup">
+          <label for="editStopSelect">Stop / City</label>
+          <select id="editStopSelect" class="text-input"></select>
+        </div>
+
+        <div class="field-row-2">
+          <div class="field-group">
+            <label for="editDateInput">Date</label>
+            <input id="editDateInput" type="date" required class="text-input">
+          </div>
+          <div class="field-group">
+            <label for="editTimeInput">Time</label>
+            <input id="editTimeInput" type="time" required class="text-input">
+          </div>
+        </div>
+
+        <div class="field-group">
+          <label for="editNoteInput">Note</label>
+          <input id="editNoteInput" type="text" maxlength="80" placeholder="Optional note" class="text-input">
+        </div>
+
+        <div class="field-group">
+          <label>Bill photo</label>
+          <input id="editPhotoInput" class="sr-only" type="file" accept="image/*">
+          <div id="editPhotoArea" class="edit-photo-area"></div>
+        </div>
+
+        <div class="modal-actions">
+          <button type="button" class="btn-danger-outline" id="deleteExpenseFromModalBtn">Delete</button>
+          <button type="submit" class="btn-primary">Save changes</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL SHEET: Trip Create / Edit -->
+  <div class="modal-backdrop hidden" id="tripModal" role="dialog" aria-modal="true" aria-labelledby="tripModalTitle">
+    <div class="modal-sheet">
+      <div class="modal-header">
+        <h2 class="modal-title" id="tripModalTitle">New trip</h2>
+        <button type="button" class="icon-btn" data-close-modal="tripModal" aria-label="Close">×</button>
+      </div>
+      <form id="tripForm" class="modal-body">
+        <input type="hidden" id="tripFormId">
+
+        <div class="field-group">
+          <label for="tripNameInput">Trip name</label>
+          <input id="tripNameInput" type="text" maxlength="50" required placeholder="e.g. Goa Solo Trip" class="text-input">
+        </div>
+
+        <div class="field-row-2">
+          <div class="field-group">
+            <label for="tripStartInput">Start date (optional)</label>
+            <input id="tripStartInput" type="date" class="text-input">
+          </div>
+          <div class="field-group">
+            <label for="tripEndInput">End date (optional)</label>
+            <input id="tripEndInput" type="date" class="text-input">
+          </div>
+        </div>
+
+        <div class="field-group">
+          <label for="tripBudgetInput">Total budget in ₹ (optional)</label>
+          <input id="tripBudgetInput" type="text" inputmode="decimal" placeholder="e.g. 25000 (leave blank for none)" class="text-input">
+        </div>
+
+        <div class="field-group" id="tripStopsGroup">
+          <label for="tripStopsInput">Stops / Cities (optional, comma separated)</label>
+          <input id="tripStopsInput" type="text" placeholder="e.g. Agra, Kota, Jaipur, Transit" class="text-input">
+        </div>
+
+        <div class="modal-actions">
+          <button type="button" class="btn-danger-outline hidden" id="deleteTripBtn">Delete</button>
+          <button type="submit" class="btn-primary">Save trip</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL SHEET: Category Create / Edit -->
+  <div class="modal-backdrop hidden" id="categoryModal" role="dialog" aria-modal="true" aria-labelledby="categoryModalTitle">
+    <div class="modal-sheet">
+      <div class="modal-header">
+        <h2 class="modal-title" id="categoryModalTitle">Add category</h2>
+        <button type="button" class="icon-btn" data-close-modal="categoryModal" aria-label="Close">×</button>
+      </div>
+      <form id="categoryForm" class="modal-body">
+        <input type="hidden" id="categoryFormId">
+
+        <div class="field-group">
+          <label for="categoryNameInput">Category name</label>
+          <input id="categoryNameInput" type="text" maxlength="20" required placeholder="e.g. Fuel, Snacks" class="text-input">
+        </div>
+
+        <div class="field-group">
+          <label>Icon</label>
+          <div id="categoryIconPicker" class="icon-picker-grid"></div>
+        </div>
+
+        <div class="modal-actions">
+          <button type="button" class="btn-danger-outline hidden" id="deleteCategoryBtn">Remove</button>
+          <button type="submit" class="btn-primary">Save category</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL SHEET: Quick Trip Switcher -->
+  <div class="modal-backdrop hidden" id="tripSwitchModal" role="dialog" aria-modal="true" aria-labelledby="tripSwitchTitle">
+    <div class="modal-sheet">
+      <div class="modal-header">
+        <h2 class="modal-title" id="tripSwitchTitle">Switch trip</h2>
+        <button type="button" class="icon-btn" data-close-modal="tripSwitchModal" aria-label="Close">×</button>
+      </div>
+      <div class="modal-body">
+        <div id="tripSwitchList" class="manage-trip-list"></div>
+        <button type="button" class="btn-small-primary full-width" id="switcherNewTripBtn">+ Create new trip</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: Full-size Photo Viewer -->
+  <div class="modal-backdrop hidden photo-lightbox" id="photoViewerModal" role="dialog" aria-modal="true" aria-label="Bill photo preview">
+    <div class="photo-lightbox-inner">
+      <button type="button" class="lightbox-close-btn" data-close-modal="photoViewerModal" aria-label="Close photo">×</button>
+      <img id="photoViewerImg" alt="Full bill receipt">
+    </div>
+  </div>
+
+  <!-- Toast / Undo Banner -->
+  <div class="toast-container" id="toastContainer" aria-live="polite"></div>
+
+  <script src="./icons.js"></script>
+  <script src="./db.js"></script>
+  <script src="./charts.js"></script>
+  <script src="./export.js"></script>
+  <script src="./sync.js"></script>
+  <script src="./app.js"></script>
+</body>
+</html>
