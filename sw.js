@@ -1,6 +1,6 @@
 // Service Worker: caches the app shell so it works fully offline.
 // Bump CACHE_NAME whenever you ship updates to HTML, CSS, or JS files.
-const CACHE_NAME = 'tripspend-v3';
+const CACHE_NAME = 'tripspend-v4';
 
 const APP_SHELL = [
   './',

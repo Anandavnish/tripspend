@@ -22,3 +22,4 @@ A fast, mobile-first Progressive Web App for tracking solo or family trip expens
 TripSpend is already pre-configured with isolated `ts_trips` and `ts_expenses` tables plus the `trip-bills` storage bucket (using only the public publishable key — no secret key is stored in this repo).
 - Open **Manage → Cloud sync (Supabase)** to view your 6-character **Trip Code**, sync manually, or join a shared trip on another phone.
 - To point the app at a different Supabase project later, run [supabase/schema.sql](./supabase/schema.sql) in that project and paste its URL + publishable key under **Supabase connection settings**.
+- Planned cleanup: see [TODO.md](./TODO.md) for migrating TripSpend off the shared `progressshelf` Supabase project into its own dedicated project.

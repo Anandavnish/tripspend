@@ -26,7 +26,12 @@ const state = {
   lastDeleted: null, // { expense, photo }
 
   // PWA install prompt
-  deferredInstallPrompt: null
+  deferredInstallPrompt: null,
+
+  // Navigation & hardware back-button tracking
+  currentView: 'viewAdd',
+  openModals: [],
+  ignoreNextPop: false
 };
 
 // ---------- Helpers ----------
@@ -303,15 +308,22 @@ async function handleInstallClick() {
   showToast('Open browser menu (⋮) → Install app / Add to Home Screen', { duration: 4500 });
 }
 
-// ---------- Navigation & Modals ----------
+// ---------- Navigation, Modals & Hardware Back Button ----------
 
-function switchView(viewId) {
+function switchView(viewId, fromPop = false) {
+  const prevView = state.currentView;
   document.querySelectorAll('.view').forEach((el) => {
     el.classList.toggle('active', el.id === viewId);
   });
   document.querySelectorAll('.nav-btn').forEach((btn) => {
     btn.classList.toggle('active', btn.dataset.view === viewId);
   });
+  state.currentView = viewId;
+
+  if (!fromPop && prevView !== viewId) {
+    history.pushState({ type: 'view', viewId }, '');
+  }
+
   if (viewId === 'viewList') renderExpenseList();
   if (viewId === 'viewStats') renderStatsView();
   if (viewId === 'viewManage') renderManageView();
@@ -322,17 +334,66 @@ function switchView(viewId) {
   window.scrollTo({ top: 0, behavior: 'instant' });
 }
 
-function openModal(id) {
+function openModal(id, opts = {}) {
   $(id).classList.remove('hidden');
+  state.openModals = state.openModals.filter((m) => m !== id);
+  state.openModals.push(id);
+
+  if (opts.replaceHistory) {
+    history.replaceState({ type: 'modal', modalId: id }, '');
+  } else {
+    history.pushState({ type: 'modal', modalId: id }, '');
+  }
 }
 
-function closeModal(id) {
-  $(id).classList.add('hidden');
+function closeModal(id, opts = {}) {
+  const el = $(id);
+  if (!el || el.classList.contains('hidden')) return;
+  el.classList.add('hidden');
+  state.openModals = state.openModals.filter((m) => m !== id);
+
+  if (
+    !opts.fromPop &&
+    !opts.skipHistory &&
+    history.state &&
+    history.state.type === 'modal' &&
+    history.state.modalId === id
+  ) {
+    state.ignoreNextPop = true;
+    history.back();
+  }
 }
 
 function openPhotoViewer(dataUrl) {
   $('photoViewerImg').src = dataUrl;
   openModal('photoViewerModal');
+}
+
+function handlePopState(event) {
+  if (state.ignoreNextPop) {
+    state.ignoreNextPop = false;
+    return;
+  }
+
+  // Priority 1: close the topmost open modal/sheet/photo viewer
+  if (state.openModals.length > 0) {
+    const topModalId = state.openModals[state.openModals.length - 1];
+    closeModal(topModalId, { fromPop: true });
+    return;
+  }
+
+  // Priority 2: go back to the previous tab/screen
+  const targetView =
+    event.state && event.state.type === 'view' ? event.state.viewId : null;
+  if (targetView) {
+    switchView(targetView, true);
+    return;
+  }
+
+  // Priority 3: fall back to home screen before allowing app exit
+  if (state.currentView !== 'viewAdd') {
+    switchView('viewAdd', true);
+  }
 }
 
 // ---------- Data Loading ----------
@@ -1400,7 +1461,7 @@ function openTripSwitcher() {
   openModal('tripSwitchModal');
 }
 
-function openTripModal(tripId = null, focusBudget = false) {
+function openTripModal(tripId = null, focusBudget = false, opts = {}) {
   const isEdit = Boolean(tripId);
   const trip = isEdit ? state.trips.find((t) => t.id === tripId) : null;
 
@@ -1413,7 +1474,7 @@ function openTripModal(tripId = null, focusBudget = false) {
   $('tripStopsInput').value = trip ? (trip.stops || []).join(', ') : '';
 
   $('deleteTripBtn').classList.toggle('hidden', !isEdit || state.trips.length <= 1);
-  openModal('tripModal');
+  openModal('tripModal', opts);
   if (focusBudget) {
     setTimeout(() => $('tripBudgetInput').focus(), 100);
   }
@@ -1795,8 +1856,8 @@ function bindEvents() {
   // Trips & switcher
   $('newTripBtn').addEventListener('click', () => openTripModal(null));
   $('switcherNewTripBtn').addEventListener('click', () => {
-    closeModal('tripSwitchModal');
-    openTripModal(null);
+    closeModal('tripSwitchModal', { skipHistory: true });
+    openTripModal(null, false, { replaceHistory: true });
   });
   $('tripForm').addEventListener('submit', handleTripFormSubmit);
   $('deleteTripBtn').addEventListener('click', handleDeleteTrip);
@@ -1815,9 +1876,12 @@ function bindEvents() {
   });
   document.querySelectorAll('.modal-backdrop').forEach((backdrop) => {
     backdrop.addEventListener('click', (e) => {
-      if (e.target === backdrop) backdrop.classList.add('hidden');
+      if (e.target === backdrop) closeModal(backdrop.id);
     });
   });
+
+  // Android / browser hardware back button support
+  window.addEventListener('popstate', handlePopState);
 }
 
 // ---------- Service Worker ----------
@@ -1833,6 +1897,7 @@ function registerServiceWorker() {
 // ---------- Boot ----------
 
 async function init() {
+  history.replaceState({ type: 'view', viewId: 'viewAdd' }, '');
   mountStaticIcons();
   bindEvents();
   await DB.ensureSeeded();
