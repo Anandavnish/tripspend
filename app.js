@@ -1888,9 +1888,29 @@ function bindEvents() {
 
 function registerServiceWorker() {
   if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
-    navigator.serviceWorker.register('./sw.js').catch(() => {
-      // Non-fatal: app still works offline via IndexedDB once loaded
+    const hadController = Boolean(navigator.serviceWorker.controller);
+    let reloading = false;
+
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      // Only auto-reload when upgrading an existing SW (not on very first install)
+      if (!hadController || reloading) return;
+      reloading = true;
+      window.location.reload();
     });
+
+    navigator.serviceWorker
+      .register('./sw.js', { updateViaCache: 'none' })
+      .then((reg) => {
+        reg.update().catch(() => {});
+        document.addEventListener('visibilitychange', () => {
+          if (document.visibilityState === 'visible') {
+            reg.update().catch(() => {});
+          }
+        });
+      })
+      .catch(() => {
+        // Non-fatal: app still works offline via IndexedDB once loaded
+      });
   }
 }
 

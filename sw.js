@@ -1,6 +1,7 @@
-// Service Worker: caches the app shell so it works fully offline.
-// Bump CACHE_NAME whenever you ship updates to HTML, CSS, or JS files.
-const CACHE_NAME = 'tripspend-v5';
+// Service Worker: offline-first app shell with fast updates.
+// Uses network-first for code (HTML/JS/CSS/JSON) so updates arrive immediately when online,
+// and cache-first for images/icons so everything stays snappy and works fully offline.
+const CACHE_NAME = 'tripspend-v6';
 
 const APP_SHELL = [
   './',
@@ -45,21 +46,34 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Network-first for navigation so updates arrive cleanly, fallback to cache offline
-  if (request.mode === 'navigate') {
+  const url = new URL(request.url);
+  const isCodeAsset =
+    request.mode === 'navigate' ||
+    /\.(html|js|css|json)$/i.test(url.pathname) ||
+    url.pathname.endsWith('/');
+
+  // Network-first for HTML/JS/CSS/JSON so phones always get fresh updates when online
+  if (isCodeAsset) {
     event.respondWith(
-      fetch(request)
+      fetch(request, { cache: 'no-store' })
         .then((response) => {
-          const copy = response.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put('./index.html', copy));
+          if (response && response.status === 200 && response.type === 'basic') {
+            const copy = response.clone();
+            const cacheKey = request.mode === 'navigate' ? './index.html' : request;
+            caches.open(CACHE_NAME).then((cache) => cache.put(cacheKey, copy));
+          }
           return response;
         })
-        .catch(() => caches.match('./index.html'))
+        .catch(() =>
+          caches
+            .match(request.mode === 'navigate' ? './index.html' : request)
+            .then((cached) => cached || caches.match('./index.html'))
+        )
     );
     return;
   }
 
-  // Cache-first for static app assets
+  // Cache-first for icons and images
   event.respondWith(
     caches.match(request).then((cached) => {
       if (cached) return cached;
